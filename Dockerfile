@@ -1,3 +1,4 @@
+
 # Receta del contenedor de la app «Asistente de Docker»
 
 # Imagen base: Python 3.11 en versión liviana (slim)
@@ -23,4 +24,6 @@ USER appuser
 
 # Puerto por defecto; Render lo reemplaza con la variable PORT
 EXPOSE 7860
+
+# Comando de arranque
 CMD ["python", "app.py"]
