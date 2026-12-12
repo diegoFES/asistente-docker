@@ -335,6 +335,35 @@ TABLA_NUBES = """### ¿Dónde se despliega este contenedor?
 
 # ---------- Ayudas ----------
 
+# Librerías que se reconocen cuando aparecen escritas en la descripción del proyecto.
+_PATRON_LIBRERIAS = (
+    r"(?i)\b(fastapi|flask|django|gradio|streamlit|pandas|numpy|scikit-learn|"
+    r"sklearn|matplotlib|pydantic|sqlalchemy|requests|tensorflow|torch|"
+    r"google-genai|uvicorn|pytest)\b"
+)
+
+
+def _librerias_en_descripcion(descripcion=""):
+    """Devuelve, sin repetir, las librerías mencionadas explícitamente en la descripción."""
+    import re
+
+    encontradas = re.findall(_PATRON_LIBRERIAS, descripcion or "")
+    vistas, resultado = set(), []
+    for nombre in encontradas:
+        clave = nombre.lower()
+        if clave not in vistas:
+            vistas.add(clave)
+            resultado.append(clave)
+    return resultado
+
+
+def _puerto_propuesto(propuesta, por_defecto="7860"):
+    """Toma el primer puerto del EXPOSE del Dockerfile; si no hay, usa el valor por defecto."""
+    import re
+
+    coincidencia = re.search(r"(?im)^\s*EXPOSE\s+(\d+)", propuesta.dockerfile or "")
+    return coincidencia.group(1) if coincidencia else por_defecto
+
 
 def _empaquetar(propuesta, descripcion="", orientacion="", incluir_informe=True):
     """
@@ -367,6 +396,18 @@ def _empaquetar(propuesta, descripcion="", orientacion="", incluir_informe=True)
                 if propuesta.dependencias
                 else "- No se especificaron dependencias concretas."
             )
+
+            # Librerías reconocidas directamente en la descripción del usuario
+            librerias = _librerias_en_descripcion(descripcion)
+            lista_librerias = (
+                "\n".join(f"- `{nombre}`" for nombre in librerias)
+                if librerias
+                else "- No se identificaron librerías concretas en la descripción. "
+                     "Revise `requirements.txt` o los archivos de dependencias del proyecto."
+            )
+
+            # Puerto que se usará en los ejemplos de ejecución
+            puerto = _puerto_propuesto(propuesta)
 
             # Configuración
             configuracion = (
@@ -416,9 +457,12 @@ def _empaquetar(propuesta, descripcion="", orientacion="", incluir_informe=True)
 
             informe = f"""# Informe técnico y orientación del proyecto
 
-## 1. Resumen del proyecto
+## 1. Objetivo y resumen del proyecto
 
-{propuesta.resumen}
+{propuesta.resumen.strip() or "Aplicación contenerizada con Docker."}
+
+Este proyecto se ejecuta dentro de un contenedor Docker para mantener un entorno
+reproducible y facilitar su ejecución en otros equipos.
 
 ## 2. Descripción original
 
@@ -436,7 +480,23 @@ def _empaquetar(propuesta, descripcion="", orientacion="", incluir_informe=True)
 
 {dependencias}
 
-## 5. Configuración necesaria
+### Librerías mencionadas en la descripción
+
+{lista_librerias}
+
+> Esta lista incluye únicamente librerías reconocidas en la descripción
+> proporcionada. Confirme las dependencias y sus versiones en el archivo
+> `requirements.txt`, `pyproject.toml` o equivalente.
+
+## 5. Requisitos previos
+
+- Docker Desktop instalado y en ejecución.
+- Los archivos `Dockerfile` y `docker-compose.yml` incluidos en este paquete.
+- El código fuente de la aplicación en la misma carpeta que el `Dockerfile`.
+- Si la aplicación requiere variables de entorno, configurar sus valores antes
+  de iniciar el contenedor. No incluir contraseñas ni claves directamente en la imagen.
+
+## 6. Configuración necesaria
 
 {configuracion}
 
@@ -444,7 +504,7 @@ La configuración sensible, como claves API, tokens y contraseñas,
 debe proporcionarse mediante variables de entorno o mecanismos seguros.
 No debe escribirse directamente en el Dockerfile ni en el repositorio.
 
-## 6. Arquitectura Docker propuesta
+## 7. Arquitectura Docker propuesta
 
 La solución generada incluye los siguientes componentes:
 
@@ -460,7 +520,7 @@ La solución generada incluye los siguientes componentes:
 
 {explicaciones}
 
-## 7. Archivos y configuraciones generados
+## 8. Archivos y configuraciones generados
 
 ### Dockerfile
 
@@ -480,13 +540,51 @@ La solución generada incluye los siguientes componentes:
 {propuesta.compose.strip()}
 ```
 
-## 8. Comandos de construcción y ejecución
+## 9. Ejecución paso a paso con Docker
+
+1. Descomprima el paquete en la carpeta del proyecto.
+2. Abra una terminal en la carpeta que contiene el `Dockerfile`.
+3. Construya la imagen:
+
+   ```bash
+   docker build -t mi-aplicacion .
+   ```
+
+4. Ejecute el contenedor. Ajuste el puerto y las variables de entorno según la aplicación:
+
+   ```bash
+   docker run --rm -p {puerto}:{puerto} --name mi-contenedor mi-aplicacion
+   ```
+
+5. Abra `http://localhost:{puerto}` si la aplicación expone una interfaz web en ese puerto.
+
+## 10. Ejecución con Docker Compose
+
+Desde la carpeta del proyecto ejecute:
+
+```bash
+docker compose up --build
+```
+
+Para ejecutarlo en segundo plano:
+
+```bash
+docker compose up --build -d
+```
+
+Para detener y retirar los contenedores:
+
+```bash
+docker compose down
+```
+
+## 11. Comandos adicionales de la propuesta
 
 Los siguientes comandos fueron proporcionados en la propuesta:
 
 {comandos}
 
-## 9. Supuestos y aspectos pendientes
+## 12. Supuestos y aspectos pendientes
 
 {supuestos}
 
@@ -500,7 +598,7 @@ Antes de ejecutar el proyecto, conviene confirmar:
 - Que los puertos y servicios coinciden con la aplicación real.
 - Que los archivos de datos, modelos y recursos necesarios existen.
 
-## 10. Lista de verificación antes del despliegue
+## 13. Lista de verificación antes del despliegue
 
 - [ ] Revisar el Dockerfile generado.
 - [ ] Revisar el archivo .dockerignore.
@@ -512,7 +610,15 @@ Antes de ejecutar el proyecto, conviene confirmar:
 - [ ] Revisar los registros si ocurre algún error.
 - [ ] Confirmar el funcionamiento antes de desplegar en la nube.
 
-## 11. Alcance y limitaciones
+## 14. Archivos incluidos en el paquete
+
+- `Dockerfile`: instrucciones para construir la imagen.
+- `.dockerignore`: archivos excluidos del contexto de construcción.
+- `docker-compose.yml`: configuración para ejecutar los servicios.
+- `orientacion_proyecto.md`: este documento, con propósito, dependencias,
+  orientación y pasos de ejecución.
+
+## 15. Alcance y limitaciones
 
 Este informe organiza y complementa la descripción del proyecto,
 el análisis del Orientador y la propuesta técnica generada.
