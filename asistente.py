@@ -615,7 +615,7 @@ Antes de ejecutar el proyecto, conviene confirmar:
 - `Dockerfile`: instrucciones para construir la imagen.
 - `.dockerignore`: archivos excluidos del contexto de construcción.
 - `docker-compose.yml`: configuración para ejecutar los servicios.
-- `orientacion_proyecto.md`: este documento, con propósito, dependencias,
+- `README.md`: este documento, con propósito, dependencias,
   orientación y pasos de ejecución.
 
 ## 15. Alcance y limitaciones
@@ -631,7 +631,7 @@ Los elementos inferidos o pendientes deben confirmarse antes de utilizar
 la solución en un entorno real.
 """
 
-            zf.writestr("orientacion_proyecto.md", informe)
+            zf.writestr("README.md", informe)
 
     return ruta_zip
 
@@ -1004,7 +1004,7 @@ def pestana_generar(estado):
             incluir_informe = gr.Checkbox(
                 label="Incluir informe ampliado del Orientador en el ZIP",
                 value=True,
-                info="Añade orientacion_proyecto.md con el análisis, las recomendaciones y una lista de verificación."
+                info="Añade README.md con el análisis, las recomendaciones y una lista de verificación."
             )
             boton = gr.Button("Generar archivos de Docker", variant="primary")
             botones_ejemplo("Ejemplos para probar", EJEMPLOS_GENERAR, descripcion)
